@@ -1,3 +1,3 @@
-# apds9930
+# APDS-9930
 
 Digital ambient light sensor (ALS)
