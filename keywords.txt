@@ -1,0 +1,78 @@
+#######################################
+# Syntax Coloring Map for APDS9930
+# by Kenneth AMOUSSOU
+# 	gitlab: @azinke
+# 	github: @azinke
+#######################################
+
+#######################################
+# Datatypes (KEYWORD1)
+#######################################
+
+APDS9930		KEYWORD1
+
+#######################################
+# Methods and Functions (KEYWORD2)
+#######################################
+begin	KEYWORD2
+on	KEYWORD2
+off	KEYWORD2
+enable    KEYWORD2
+config    KEYWORD2
+setAlsTime    KEYWORD2
+setProxTime    KEYWORD2
+setWaitTime    KEYWORD2
+setAlsThreshold    KEYWORD2
+setProxThreshold    KEYWORD2
+setAlsPersistence    KEYWORD2
+setProxPersistence    KEYWORD2
+setProxPulse   KEYWORD2
+getGain   KEYWORD2
+getLedDrive   KEYWORD2
+isAlsValid   KEYWORD2
+isProxValid   KEYWORD2
+isAlsInt   KEYWORD2
+isProxInt   KEYWORD2
+isProxSaturated   KEYWORD2
+readCH0   KEYWORD2
+readCH1   KEYWORD2
+readProx   KEYWORD2
+isConnected   KEYWORD2
+setProxOffset   KEYWORD2
+
+#######################################
+# Constants (LITERAL1)
+#######################################
+ENABLE   LITERAL1
+ATIME    LITERAL1
+PTIME    LITERAL1
+WTIME    LITERAL1
+AILTL    LITERAL1
+AILTH    LITERAL1
+AIHTL    LITERAL1
+AIHTH    LITERAL1
+PILTL    LITERAL1
+PILTH    LITERAL1
+PIHTL    LITERAL1
+PIHTH    LITERAL1
+PERS     LITERAL1
+CONFIG   LITERAL1
+PPULSE   LITERAL1
+CONTROL  LITERAL1
+ID       LITERAL1
+STATUS   LITERAL1
+CHO_DATAL LITERAL1
+CHO_DATAH LITERAL1
+CH1_DATAL LITERAL1
+CH1_DATAH LITERAL1
+PDATAL   LITERAL1
+PDATAH   LITERAL1
+POFFSET  LITERAL1
+      
+PON     LITERAL1
+AEN     LITERAL1
+PEN     LITERAL1
+WEN     LITERAL1
+AIEN    LITERAL1
+PIEN    LITERAL1
+SAI     LITERAL1
