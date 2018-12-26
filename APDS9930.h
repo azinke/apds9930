@@ -10,22 +10,24 @@
 #else
 #include <Arduino.h>
 #endif
+
 #include <Wire.h>
 
-#define ADDR        0x39        
+#define ADDR        0x39
+#define APDS9930_ID    0x12          
 
 // 
 // Registers
 //
 
-#define ENABLE      0x00    // Specifies register address
-#define ATIME       0x01    // Enable of states and interrupts
-#define PTIME       0x02    // ALS ADC time
-#define WTIME       0x03    // Proximity ADC time
-#define AILTL       0x04    // Wait time
-#define AILTH       0x05    // ALS interrupt low threshold low byte
-#define AIHTL       0x06    // ALS interrupt low threshold hi byte
-#define AIHTH       0x07    // ALS interrupt hi threshold low byte
+#define ENABLE      0x00    // Enable of states and interrupts
+#define ATIME       0x01    // ALS ADC time
+#define PTIME       0x02    // Proximity ADC time
+#define WTIME       0x03    // Wait time
+#define AILTL       0x04    // ALS interrupt low threshold low byte
+#define AILTH       0x05    // ALS interrupt low threshold hi byte
+#define AIHTL       0x06    // ALS interrupt hi threshold low byte
+#define AIHTH       0x07    // ALS interrupt hi threshold hi byte
 #define PILTL       0x08    // Proximity interrupt low threshold low byte
 #define PILTH       0x09    // Proximity interrupt low threshold hi byte 
 #define PIHTL       0x0A    // Proximity interrupt hi threshold low byte
@@ -36,8 +38,8 @@
 #define CONTROL     0x0F    // Gain control register
 #define ID          0x12    // Device ID
 #define STATUS      0x13    // Device status
-#define CHO_DATAL   0x14    // Ch0 ADC low data register
-#define CHO_DATAH   0x15    // Ch0 ADC high data register
+#define CH0_DATAL   0x14    // Ch0 ADC low data register
+#define CH0_DATAH   0x15    // Ch0 ADC high data register
 #define CH1_DATAL   0x16    // Ch1 ADC low data register
 #define CH1_DATAH   0x17    // Ch1 ADC high data register
 #define PDATAL      0x18    // Proximity ADC low data register
@@ -62,6 +64,30 @@
 #define PDL     (1 << 0)    // Power on
 #define WLONG     (1 << 1)    // Enable ADC on both channel
 #define AGL     (1 << 2)    // Enable proximity function
+
+//
+// @command
+//
+#define REPEATED    0x80
+#define AUTO_INC    0xA0
+#define SPECIAL     0xE0
+
+//
+// @ data type for read
+//
+#define LUX     0
+#define CH0     1
+#define CH1     2
+#define PROX    3
+
+//
+// @ Coefficient in open air
+//
+#define GA      0.49
+#define B       1.862
+#define C       0.746
+#define D       1.291
+#define DF      52      // Device Factor
 
 class APDS9930{
     public:
@@ -101,11 +127,38 @@ class APDS9930{
         void setProxOffset(bool sign, uint8_t value);
         
         // TODO: compute light intensity in lux
+        float read(uint8_t data_type);       // read a specific data type
+    
+        bool enableAls(bool state);
+        bool enableProx(bool state);
+        bool enableProxInterrupt(bool state);
+        bool enableAlsInterrupt(bool state);
+        bool enableSleepAfterInterrupt(bool state);
 
-    private:
+        bool clearInterrupt();
+        bool clearProxInterrupt();
+        bool clearAlsInterrupt();
+        
+        uint8_t getProxOffset();
+        uint8_t getProxPulse();
+        uint8_t getAlsPersistence();
+        uint8_t getProxPersistence();
+        uint16_t getProxMinThreshold();
+        uint16_t getProxMaxThreshold();
+        uint16_t getAlsMinThreshold();
+        uint16_t getAlsMaxThreshold();
+
+        float getAlsTime();     // in ms
+        float getProxTime();    // in ms
+        float getWaitTime();    // in ms
+        uint8_t getAlsGain();
+        uint8_t getProxGain();
+
+//    private:
         uint8_t _read(uint8_t addr);
         uint16_t _readWord(uint8_t addr);
         void _write(uint8_t addr, uint8_t data);
+        void _writeBlank(uint8_t data); // write on I2C bus (no register)
 };
 
 #endif

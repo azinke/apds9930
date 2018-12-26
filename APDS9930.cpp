@@ -17,16 +17,30 @@ APDS9930::APDS9930(){
 }
 
 /**
- *  @constructor: APDS
+ *  @fucntion: begin
+ *	@summary: Initialize the sensor. First  configuration
+ *	@parameters: none
+ *	@return: none
  */
 void APDS9930::begin(){
     off();
-    setAlsTime(0);
+    setAlsTime(5);
+    //_write(ATIME, 0xD6);
     setProxTime(0);
     setWaitTime(0);
-    setProxPulse(1);
-    _write(CONTROL, 0x20);// Gain 1x, proximity use CH1 diode, 100mA led drive
+    setProxPulse(8);
+    _write(CONTROL, 0x2C);// AGain 1x, proximity use CH1 diode, 100mA led drive
+                          // PGain 8x
+    //setAlsThreshold(0xFFFF, 0);
+    //setProxThreshold(0, 50);
+    //setAlsPersistence(2);
+    //setProxPersistence(2);
+    setProxOffset(0, 0);
+    config(0x00);
     on();
+    //_write(ENABLE, 0xF);
+    //Serial.print("ENABLE: ");
+    //Serial.println(_read(ENABLE), HEX);
 }
 
 /**	
@@ -39,7 +53,7 @@ void APDS9930::begin(){
  */
 uint8_t APDS9930::_read(uint8_t addr){
 	Wire.beginTransmission(ADDR);		// use the 7-bits address
-	Wire.write(addr);
+	Wire.write(AUTO_INC | addr);
 	Wire.endTransmission(false);
 	Wire.requestFrom(ADDR, 1, true);
 	return Wire.read();
@@ -55,11 +69,11 @@ uint8_t APDS9930::_read(uint8_t addr){
  */
 uint16_t APDS9930::_readWord(uint8_t addr){
 	Wire.beginTransmission(ADDR);		// use the 7-bits address
-	Wire.write(addr);
+	Wire.write(AUTO_INC | addr);
 	Wire.endTransmission(false);
 	Wire.requestFrom(ADDR, 2, true);
-    uint16_t _buffer = Wire.read();
-    _buffer |= (Wire.read() << 8);
+    uint16_t _buffer = (uint16_t)Wire.read();
+    _buffer |= (uint16_t)Wire.read() << 8;
 	return _buffer;
 }
 
@@ -74,8 +88,23 @@ uint16_t APDS9930::_readWord(uint8_t addr){
  */
 void APDS9930::_write(uint8_t addr, uint8_t data){
 	Wire.beginTransmission(ADDR);
-	Wire.write(addr);
+	Wire.write(AUTO_INC | addr);
 	Wire.write(data);
+	Wire.endTransmission(true);
+}
+
+/**	
+ *	@function: _writeBlank
+ *	@summary: write a single byte on the Two Wire Interface (TWI)
+ *	          Don't get a register to write to
+ *	@parameters:
+ *		addr: sensor's I2C address
+ *		data: data (byte) to write
+ *	@return: none
+ */
+void APDS9930::_writeBlank(uint8_t value){
+	Wire.beginTransmission(ADDR);
+	Wire.write(SPECIAL | value);
 	Wire.endTransmission(true);
 }
 
@@ -98,7 +127,8 @@ uint8_t APDS9930::whoami(){
  *	    bool: true if well wired
  */
 bool APDS9930::isConnected(){
-    if(_read(ID) == ADDR) return true;
+    uint8_t _buffer = _read(ID);
+    if((_buffer == APDS9930_ID) || (_buffer == ADDR)) return true;
     return false;
 }
 
@@ -153,6 +183,7 @@ bool APDS9930::config(uint8_t value){
  *	        2: DB   (101 ms)
  *	        3: 0xC0 (175 ms)
  *	        4: 0x00 (699 ms)
+ *          5: 0xED (50ms) to reject 50Hz/60Hz ripple
  *	@return: 
  *	    bool: true if success
  */
@@ -178,9 +209,31 @@ bool APDS9930::setAlsTime(uint8_t value){
             _write(ATIME, 0x00);
             return true;    
         }
+        case 5:{
+            _write(ATIME, 0xED);
+            return true;    
+        }
 
     }
     return false;
+}
+
+/**	
+ *	@function: getAlsTime
+ *	@summary: get ALS time in ms
+ *	@parameters:
+ *	@return: 
+ *	    float: integration time
+ */
+float APDS9930::getAlsTime(){
+    uint8_t _buffer = _read(ATIME);
+    if(_buffer == 0xFF) return 2.73;
+    else if(_buffer == 0xF6) return 27.3;
+    else if(_buffer == 0xED) return 50;
+    else if(_buffer == 0xDB) return 101;
+    else if(_buffer == 0xC0) return 175;
+    else if(_buffer == 0x00) return 699;    
+    return 0;
 }
 
 /**	
@@ -198,6 +251,19 @@ bool APDS9930::setProxTime(uint8_t value){
         return true;  
     }  
     return false;
+}
+
+/**	
+ *	@function: getProxTime
+ *	@summary: get proximity integration time in ms
+ *	@parameters:
+ *	@return: 
+ *	    float: integration time
+ */
+float APDS9930::getProxTime(){
+    uint8_t _buffer = _read(PTIME);
+    if(_buffer == 0xFF) return 2.73;
+    return 0;
 }
 
 /**	
@@ -230,6 +296,28 @@ bool APDS9930::setWaitTime(uint8_t value){
 }
 
 /**	
+ *	@function: getWaitTime
+ *	@summary: get wait time in ms
+ *	@parameters:
+ *	@return: 
+ *	    bool: true if success
+ */
+float APDS9930::getWaitTime(){
+    uint8_t _buffer = _read(WTIME);
+    if(_read(CONFIG) & (1 << 1)){
+        if(_buffer == 0xFF) return 2.73;
+        else if(_buffer = 0xB6) return 202;
+        else if(_buffer = 0x00) return 699;        
+        else return 0;
+    }else{
+        if(_buffer == 0xFF) return 33;
+        else if(_buffer = 0xB6) return 2400;
+        else if(_buffer = 0x00) return 8400;         
+        else return 0;
+    }
+}
+
+/**	
  *	@function: setAlsThreshold
  *	@summary: set the threshold for interrupt triggering on ALS
  *	@parameters:
@@ -250,6 +338,32 @@ bool APDS9930::setAlsThreshold(uint16_t min, uint16_t max){
     max >>= 8;
     _write(AIHTH, max);
     return true;
+}
+
+/**	
+ *	@function: getAlsMinThreshold
+ *	@summary: read the ALS function low threshold for interrupt triggering
+ *	@parameters: none
+ *	@return: 
+ *	    uint16_t: threshold
+ */
+uint16_t APDS9930::getAlsMinThreshold(){
+    uint16_t _buffer = _read(AILTL);
+    _buffer |= (uint16_t)_read(AILTH) << 8;
+    return _buffer;
+}
+
+/**	
+ *	@function: getAlsMaxThreshold
+ *	@summary: read the ALS function max threshold for interrupt triggering
+ *	@parameters: none
+ *	@return: 
+ *	    uint8_t: configuration
+ */
+uint16_t APDS9930::getAlsMaxThreshold(){
+    uint16_t _buffer = _read(AIHTL);
+    _buffer |= (uint16_t)_read(AIHTH) << 8;
+    return _buffer;
 }
 
 /**	
@@ -276,6 +390,32 @@ bool APDS9930::setProxThreshold(uint16_t min, uint16_t max){
 }
 
 /**	
+ *	@function: getProxMinThreshold
+ *	@summary: read the proximity low threshold for interrupt triggering
+ *	@parameters: none
+ *	@return: 
+ *	    uint16_t: threshold
+ */
+uint16_t APDS9930::getProxMinThreshold(){
+    uint16_t _buffer = _read(PILTL);
+    _buffer |= (uint16_t)_read(PILTH) << 8;
+    return _buffer;
+}
+
+/**	
+ *	@function: getProxMaxThreshold
+ *	@summary: read the proximity max threshold for interrupt triggering
+ *	@parameters: none
+ *	@return: 
+ *	    uint8_t: configuration
+ */
+uint16_t APDS9930::getProxMaxThreshold(){
+    uint16_t _buffer = _read(PIHTL);
+    _buffer |= (uint16_t)_read(PIHTH) << 8;
+    return _buffer;
+}
+
+/**	
  *	@function: setAlsPersistence
  *	@summary: control the filtering capabilities of the sensor for ALS
  *	@parameters:
@@ -290,6 +430,19 @@ bool APDS9930::setAlsPersistence(uint8_t value){
     _buffer |= value;
     _write(PERS, _buffer);
     return true;
+}
+
+/**	
+ *	@function: getAlsPersistence
+ *	@summary: read interrupt filtering configuration
+ *	@parameters: none
+ *	@return: 
+ *	    uint8_t: configuration
+ */
+uint8_t APDS9930::getAlsPersistence(){
+    uint8_t _buffer = _read(PERS);
+    _buffer &= 0x0F;
+    return _buffer;
 }
 
 /**	
@@ -324,6 +477,17 @@ bool APDS9930::setProxPulse(uint8_t count){
 }
 
 /**	
+ *	@function: getProxPulse
+ *	@summary: read the number of proximity pulses generated.
+ *	@parameters: none
+ *	@return: 
+ *	    uint8_t: number of pulse
+ */
+uint8_t APDS9930::getProxPulse(){
+    return _read(PPULSE);
+}
+
+/**	
  *	@function: setGain
  *	@summary: configure proximity and ALS gain
  *	@parameters:
@@ -349,6 +513,35 @@ bool APDS9930::setGain(uint8_t prox_gain, uint8_t als_gain){
     _buffer |= (prox_gain << 2) | als_gain;
     _write(CONTROL, _buffer);
     return true;
+}
+
+/**	
+ *	@function: getAlsGain
+ *	@summary: get the ALS function gain
+ *	@parameters: none
+ *	@return: 
+ *	    uint8_t: gain value
+ */
+uint8_t APDS9930::getAlsGain(){
+    uint8_t gain[] = { 1, 8, 16, 120 };
+    uint8_t _buffer = _read(CONTROL);
+    _buffer &= 0x03;
+    return gain[_buffer];
+}
+
+/**	
+ *	@function: getProxGain
+ *	@summary: get the Proximity function gain
+ *	@parameters: none
+ *	@return: 
+ *	    uint8_t: gain value
+ */
+uint8_t APDS9930::getProxGain(){
+    uint8_t gain[] = { 1, 2, 4, 8 };
+    uint8_t _buffer = _read(CONTROL);
+    _buffer &= 0x0C;
+    _buffer >>= 2;
+    return gain[_buffer];
 }
 
 /**	
@@ -447,7 +640,8 @@ bool APDS9930::isProxSaturated(){
  */
 uint16_t APDS9930::readCH0(){
     if(isAlsValid())
-        return _readWord(CHO_DATAL);
+        return _readWord(CH0_DATAL);
+    else return 0;
 }
 
 /**	
@@ -458,8 +652,9 @@ uint16_t APDS9930::readCH0(){
  *	    uint16_t: channel 1 data
  */
 uint16_t APDS9930::readCH1(){
-    if(isProxValid())
+    if(isAlsValid())
         return _readWord(CH1_DATAL);
+    else return 0;
 }
 
 /**	
@@ -472,6 +667,7 @@ uint16_t APDS9930::readCH1(){
 uint16_t APDS9930::readProx(){
     if(isProxValid())
         return _readWord(PDATAL);
+    else return 0;
 }
 
 /**	
@@ -491,6 +687,17 @@ void APDS9930::setProxOffset(bool sign, uint8_t value){
         value &= ~(1 << 7);
     }
     _write(POFFSET, value);
+}
+
+/**	
+ *	@function: getProxOffset
+ *	@summary: get the proximity function's offset
+ *	@parameters: none
+ *	@return: none
+ */
+uint8_t APDS9930::getProxOffset(){
+    // TODO: separate amplitude and sign
+    return _read(POFFSET);
 }
 
 /**	
@@ -517,4 +724,179 @@ bool APDS9930::on(){
     return true;
 }
 
+//TODO:
+// 1. enable/disable ALS, PROX, Interrupt, sleep after interrupt
+// 2. compute lux
+// 3. getters
+// 4. clear interrupt (blank write operation on I2C with no register
+
+/**	
+ *	@function: enableAls
+ *	@summary: enable or disable ALS function
+ *	@parameters:
+ *	    state: 
+ *	        true: enable the function
+ *	        false: disable the function
+ *	@return: 
+ *	    bool: true if success
+ */
+bool APDS9930::enableAls(bool state){
+    uint8_t _buffer = _read(ENABLE);
+    if(state) _buffer |= AEN;
+    else _buffer &= ~AEN;
+    _write(ENABLE, _buffer);
+    return true;
+}
+
+/**	
+ *	@function: enableProx
+ *	@summary: enable or disable Proximity function
+ *	@parameters:
+ *	    state: 
+ *	        true: enable the function
+ *	        false: disable the function
+ *	@return: 
+ *	    bool: true if success
+ */
+bool APDS9930::enableProx(bool state){
+    uint8_t _buffer = _read(ENABLE);
+    if(state) _buffer |= PEN;
+    else _buffer &= ~PEN;
+    _write(ENABLE, _buffer);
+    return true;
+}
+
+/**	
+ *	@function: enableProxInterrupt
+ *	@summary: enable or disable interrupt capability of Proximity function
+ *	@parameters:
+ *	    state: 
+ *	        true: enable the function
+ *	        false: disable the function
+ *	@return: 
+ *	    bool: true if success
+ */
+bool APDS9930::enableProxInterrupt(bool state){
+    uint8_t _buffer = _read(ENABLE);
+    if(state) _buffer |= PIEN;
+    else _buffer &= ~PIEN;
+    _write(ENABLE, _buffer);
+    return true;
+}
+
+/**	
+ *	@function: enableAlsInterrupt
+ *	@summary: enable or disable ALS interrupt capability function
+ *	@parameters:
+ *	    state: 
+ *	        true: enable the function
+ *	        false: disable the function
+ *	@return: 
+ *	    bool: true if success
+ */
+bool APDS9930::enableAlsInterrupt(bool state){
+    uint8_t _buffer = _read(ENABLE);
+    if(state) _buffer |= AIEN;
+    else _buffer &= ~AIEN;
+    _write(ENABLE, _buffer);
+    return true;
+}
+
+/**	
+ *	@function: enableSleepAfterInterrupt
+ *	@summary: enable or disable sleep after interrupt capability
+ *	@parameters:
+ *	    state: 
+ *	        true: enable the function
+ *	        false: disable the function
+ *	@return: 
+ *	    bool: true if success
+ */
+bool APDS9930::enableSleepAfterInterrupt(bool state){
+    uint8_t _buffer = _read(ENABLE);
+    if(state) _buffer |= SAI;
+    else _buffer &= ~SAI;
+    _write(ENABLE, _buffer);
+    return true;
+}
+
+/**	
+ *	@function: clearInterrupt
+ *	@summary: clear all interrupt flag
+ *	@parameters: none
+ *	@return: 
+ *	    bool: true if success
+ */
+bool APDS9930::clearInterrupt(){
+    _writeBlank(0x07);
+    return true;
+}
+
+/**	
+ *	@function: clearProxInterrupt
+ *	@summary: clear proximity interrupt flag
+ *	@parameters: none
+ *	@return: 
+ *	    bool: true if success
+ */
+bool APDS9930::clearProxInterrupt(){
+    _writeBlank(0x05);
+    return true;
+}
+
+/**	
+ *	@function: clearAlsInterrupt
+ *	@summary: clear ALS interrupt flag
+ *	@parameters: none
+ *	@return: 
+ *	    bool: true if success
+ */
+bool APDS9930::clearAlsInterrupt(){
+    _writeBlank(0x06);
+    return true;
+}
+
+/**	
+ *	@function: read
+ *	@summary: get out data from the sensor
+ *	@parameters:
+ *	    data_type: the kind of data to retrieve from the sensor
+ *	@return: 
+ *	    float: the data
+ *	@var-description:
+ *	    iac: IR Adjusted Count
+ *	    alist: ALS Integration Time (ms)
+ *	    again: ALS gain
+ *	    GA: Glass Attenuation factor
+ *	    B, C, D: coefficients
+ *	    lpc: lux per count
+ */
+float APDS9930::read(uint8_t data_type){
+    switch(data_type){
+        case LUX:{
+            float lux = 0;
+            float ch0_data = readCH0();
+            float ch1_data = readCH1();
+            float iac1 = ch0_data - (B * ch1_data);
+            float iac2 = (C * ch0_data) - (D * ch1_data);
+            float iac = max(iac1, iac2);
+            iac = max(iac, 0);
+            float alist = getAlsTime();
+            float again = getAlsGain();
+            float lpc = (GA * DF)/(alist * again);
+            lux = lpc * iac;
+            return lux;
+        }
+        case CH0:{
+            return readCH0();
+        }
+        case CH1:{
+            return readCH1();
+        }
+        case PROX:{
+            return readProx();
+        }
+    }
+    return 0;
+}
 
